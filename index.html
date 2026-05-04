@@ -1,19 +1,425 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KPI 2026 GitHub Pages Template</title>
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
-  <body>
-    <main class="container">
-      <h1>KPI 2026 GitHub Pages Template</h1>
-      <p>This repository is a starter template for small coursework web applications.</p>
-      <p>Add markdown requirements under <code>requirements/</code>, then run the skill to turn this into a real app.</p>
-      <button id="reset-demo" type="button">Reset demo message</button>
-      <p id="status" class="status"></p>
-    </main>
-    <script type="module" src="./src/app.js"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPV builder </title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --text: #1e293b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --combat: #475569;
+            --analog: #d97706; 
+            --digital: #0284c7; 
+            --universal: #059669; 
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { margin: 0; padding: 20px; background-color: var(--bg); color: var(--text); }
+        h1, h2, h3 { margin-top: 0; }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        /* Форма */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; }
+        input, select {
+            width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px;
+        }
+        input.invalid { border-color: var(--danger); }
+        .error-text { color: var(--danger); font-size: 0.85em; display: none; margin-top: 5px; }
+        button {
+            background: var(--primary); color: white; border: none; padding: 10px 15px;
+            border-radius: 4px; cursor: pointer; font-weight: bold; transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button.btn-danger { background: var(--danger); }
+        button.btn-small { padding: 5px 10px; font-size: 0.9em; }
+
+        /* Збірки */
+        .build-item {
+            border: 1px solid var(--border); border-radius: 6px; padding: 15px; margin-bottom: 15px;
+        }
+        .build-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 10px; }
+        .build-badges { display: flex; gap: 5px; margin-top: 5px; }
+        .badge { background: var(--border); padding: 3px 8px; border-radius: 12px; font-size: 0.8em; font-weight: 600; }
+        .badge-combat { background: var(--combat); color: white; }
+        
+        .weight-indicator { font-weight: bold; }
+        .weight-indicator.overweight { color: var(--warning); }
+        .compatibility-warning {
+            color: white; background: var(--danger); padding: 8px; border-radius: 4px; font-size: 0.9em; margin-bottom: 10px;
+        }
+        
+        /* Компоненти */
+        .component-list { list-style: none; padding: 0; margin: 0; }
+        .component-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; border-bottom: 1px dashed var(--border);
+        }
+        .catalog-filters { margin-bottom: 15px; display: flex; gap: 10px; }
+        
+        .vid-analog { color: var(--analog); font-weight: 600; }
+        .vid-digital { color: var(--digital); font-weight: 600; }
+        .vid-universal { color: var(--universal); font-weight: 600; }
+
+        .toast {
+            position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white;
+            padding: 15px 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 style="text-align: center;">FPV Builder 🚁</h1>
+    
+    <div class="container">
+        <!-- Ліва колонка -->
+        <div>
+            <div class="card">
+                <h2>Створити нову збірку</h2>
+                <form id="createBuildForm">
+                    <div class="form-group">
+                        <label for="buildName">Назва проєкту (3-30 символів):</label>
+                        <input type="text" id="buildName" placeholder="Наприклад: Radchenko">
+                        <div id="nameError" class="error-text">Некоректна назва. Використовуйте лише літери та цифри (3-30 символів).</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="buildPurpose">Цільове призначення:</label>
+                        <select id="buildPurpose" onchange="toggleVideoSystem()">
+                            <option value="Фрістайл">Фрістайл</option>
+                            <option value="Зйомка кіно">Зйомка кіно</option>
+                            <option value="Далеколіт">Далеколіт</option>
+                            <option value="Перегони">Перегони</option>
+                            <option value="Бойовий">Бойовий</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="videoSystemGroup" style="display: none;">
+                        <label for="videoSystem">Тип відеосистеми:</label>
+                        <select id="videoSystem">
+                            <option value="Аналог">Аналогова</option>
+                            <option value="Цифра">Цифрова</option>
+                        </select>
+                    </div>
+
+                    <button type="submit">Створити збірку</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>Мої збірки</h2>
+                <div id="buildsContainer"></div>
+            </div>
+        </div>
+
+        <!-- Права колонка -->
+        <div>
+            <div class="card">
+                <h2>Каталог компонентів</h2>
+                <p style="font-size: 0.9em; color: #64748b;">Оберіть збірку ліворуч, щоб додавати до неї деталі.</p>
+                
+                <div class="catalog-filters">
+                    <select id="filterCategory">
+                        <option value="Всі">Всі категорії</option>
+                        <option value="Рама">Рами</option>
+                        <option value="Мотори">Мотори</option>
+                        <option value="Камера">Камери / VTX</option>
+                        <option value="Батарея">Батареї</option>
+                        <option value="Інше">Інше</option>
+                    </select>
+                </div>
+                
+                <ul class="component-list" id="catalogContainer"></ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">Повідомлення</div>
+
+    <script>
+        // --- Демонстраційні дані з чітким розділенням на відео-сумісність ---
+        const seedComponents = [
+            // Рами (тепер мають жорстку прив'язку до типу відео)
+            { id: 1, name: "Mark4 7 inch (Analog Edition)", category: "Рама", weight: 121, voltage: "Універсально", video: "Аналог" },
+            { id: 2, name: "Apex 5 inch HD (O3 Mount)", category: "Рама", weight: 135, voltage: "Універсально", video: "Цифра" },
+            { id: 7, name: "Kamikaze 7 Heavy Duty", category: "Рама", weight: 165, voltage: "Універсально", video: "Аналог" },
+            { id: 8, name: "Dreadnought 10 inch Bomber HD", category: "Рама", weight: 240, voltage: "Універсально", video: "Цифра" },
+            
+            // Мотори (зазвичай універсальні для відео)
+            { id: 3, name: "Xing 2806.5 1300KV (x4)", category: "Мотори", weight: 188, voltage: "6S", video: "Універсально" },
+            { id: 4, name: "EMAX Eco II 2207 2400KV (x4)", category: "Мотори", weight: 132, voltage: "4S", video: "Універсально" },
+            { id: 9, name: "BrotherHobby 3115 900KV (x4) Бойові", category: "Мотори", weight: 460, voltage: "6S", video: "Універсально" },
+            
+            // Камери / VTX
+            { id: 5, name: "DJI O3 Air Unit", category: "Камера", weight: 36, voltage: "Універсально", video: "Цифра" },
+            { id: 10, name: "Foxeer T-Rex + Rush Max Solo 2.5W", category: "Камера", weight: 25, voltage: "Універсально", video: "Аналог" },
+            { id: 11, name: "Caddx Vista + Polar", category: "Камера", weight: 28, voltage: "Універсально", video: "Цифра" },
+            
+            // Батареї
+            { id: 6, name: "CNHL Black 6S 1500mAh", category: "Батарея", weight: 260, voltage: "6S", video: "Універсально" },
+            { id: 12, name: "Molicel P42A 6S2P 8400mAh Li-ion", category: "Батарея", weight: 880, voltage: "6S", video: "Універсально" },
+            
+            // Інше
+            { id: 13, name: "Сервопривід скиду", category: "Інше", weight: 45, voltage: "Універсально", video: "Універсально" },
+            { id: 14, name: "Антена 1.2GHz (Далекобійна)", category: "Інше", weight: 30, voltage: "Універсально", video: "Аналог" }
+        ];
+
+        let components = [];
+        let builds = [];
+
+        function init() {
+            // Змінено ключі localStorage на _v3, щоб автоматично підтягнути нові дані з характеристиками
+            if (!localStorage.getItem('fpvComponents_v3')) {
+                localStorage.setItem('fpvComponents_v3', JSON.stringify(seedComponents));
+            }
+            components = JSON.parse(localStorage.getItem('fpvComponents_v3'));
+            
+            if (localStorage.getItem('fpvBuilds_v3')) {
+                builds = JSON.parse(localStorage.getItem('fpvBuilds_v3'));
+            }
+
+            renderCatalog();
+            renderBuilds();
+            
+            document.getElementById('createBuildForm').addEventListener('submit', createBuild);
+            document.getElementById('filterCategory').addEventListener('change', (e) => renderCatalog(e.target.value));
+        }
+
+        function toggleVideoSystem() {
+            const purpose = document.getElementById('buildPurpose').value;
+            const videoGroup = document.getElementById('videoSystemGroup');
+            if (purpose === 'Бойовий') {
+                videoGroup.style.display = 'block';
+            } else {
+                videoGroup.style.display = 'none';
+            }
+        }
+
+        function saveBuilds() {
+            localStorage.setItem('fpvBuilds_v3', JSON.stringify(builds));
+            renderBuilds();
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.opacity = 1;
+            setTimeout(() => { toast.style.opacity = 0; }, 3000);
+        }
+
+        function getVideoClass(videoType) {
+            if(videoType === 'Аналог') return 'vid-analog';
+            if(videoType === 'Цифра') return 'vid-digital';
+            return 'vid-universal';
+        }
+
+        function renderCatalog(categoryFilter = "Всі") {
+            const container = document.getElementById('catalogContainer');
+            container.innerHTML = '';
+            
+            let filtered = components;
+            if (categoryFilter !== "Всі") {
+                filtered = components.filter(c => c.category === categoryFilter);
+            }
+
+            filtered.forEach(comp => {
+                const li = document.createElement('li');
+                li.className = 'component-item';
+                li.innerHTML = `
+                    <div>
+                        <strong>${comp.name}</strong> (${comp.category})<br>
+                        <small>
+                            Вага: ${comp.weight}г | 
+                            Живлення: ${comp.voltage} | 
+                            Відео: <span class="${getVideoClass(comp.video)}">${comp.video}</span>
+                        </small>
+                    </div>
+                    <button class="btn-small" onclick="addToActiveBuild(${comp.id})">+ Додати</button>
+                `;
+                container.appendChild(li);
+            });
+        }
+
+        function createBuild(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('buildName');
+            const purposeInput = document.getElementById('buildPurpose');
+            const videoInput = document.getElementById('videoSystem');
+            const errorText = document.getElementById('nameError');
+            
+            const name = nameInput.value.trim();
+            const nameRegex = /^[a-zA-Zа-яА-ЯіІїЇєЄ0-9\s-]{3,30}$/;
+            
+            if (!nameRegex.test(name)) {
+                nameInput.classList.add('invalid');
+                errorText.style.display = 'block';
+                return;
+            }
+
+            nameInput.classList.remove('invalid');
+            errorText.style.display = 'none';
+
+            const newBuild = {
+                id: Date.now(),
+                name: name,
+                purpose: purposeInput.value,
+                videoSystem: purposeInput.value === 'Бойовий' ? videoInput.value : null,
+                parts: [],
+                isActive: builds.length === 0
+            };
+
+            builds.push(newBuild);
+            saveBuilds();
+            nameInput.value = '';
+            showToast('Проєкт збірки успішно створено!');
+        }
+
+        function deleteBuild(id) {
+            builds = builds.filter(b => b.id !== id);
+            if(builds.length > 0 && builds.every(b => !b.isActive)) {
+                builds[0].isActive = true;
+            }
+            saveBuilds();
+            showToast('Збірку видалено!');
+        }
+
+        function setActiveBuild(id) {
+            builds.forEach(b => b.isActive = (b.id === id));
+            saveBuilds();
+        }
+
+        function addToActiveBuild(compId) {
+            const activeBuild = builds.find(b => b.isActive);
+            if (!activeBuild) {
+                alert('Спочатку створіть та виберіть збірку!');
+                return;
+            }
+
+            const comp = components.find(c => c.id === compId);
+            
+            if (comp.category === 'Рама' || comp.category === 'Батарея' || comp.category === 'Камера') {
+                activeBuild.parts = activeBuild.parts.filter(p => p.category !== comp.category);
+            }
+            
+            activeBuild.parts.push(comp);
+            saveBuilds();
+            showToast(`Додано: ${comp.name}`);
+        }
+
+        function removePartFromBuild(buildId, partIndex) {
+            const build = builds.find(b => b.id === buildId);
+            build.parts.splice(partIndex, 1);
+            saveBuilds();
+        }
+
+        function getBuildStats(build) {
+            const totalWeight = build.parts.reduce((sum, p) => sum + p.weight, 0);
+            let conflicts = [];
+            
+            const battery = build.parts.find(p => p.category === 'Батарея');
+            const motors = build.parts.find(p => p.category === 'Мотори');
+            
+            // Правило 1: Сумісність живлення
+            if (battery && motors && battery.voltage !== 'Універсально' && motors.voltage !== 'Універсально') {
+                if (battery.voltage !== motors.voltage) {
+                    conflicts.push(`Живлення: Батарея (${battery.voltage}) несумісна з Моторами (${motors.voltage}).`);
+                }
+            }
+
+            // Правило 2: Сумісність відеосистеми (Для бойових)
+            if (build.purpose === 'Бойовий' && build.videoSystem) {
+                const videoComponents = build.parts.filter(p => p.video !== 'Універсально');
+                videoComponents.forEach(comp => {
+                    if (comp.video !== build.videoSystem) {
+                        conflicts.push(`Відео: ${comp.category} "${comp.name}" (${comp.video}) не підходить для обраного типу збірки (${build.videoSystem}).`);
+                    }
+                });
+            }
+
+            return { totalWeight, hasConflict: conflicts.length > 0, conflictMessages: conflicts };
+        }
+
+        function renderBuilds() {
+            const container = document.getElementById('buildsContainer');
+            container.innerHTML = '';
+
+            if (builds.length === 0) {
+                container.innerHTML = '<p>Немає створених проєктів.</p>';
+                return;
+            }
+
+            builds.forEach(build => {
+                const stats = getBuildStats(build);
+                const isOverweight = build.purpose === 'Бойовий' ? stats.totalWeight > 2500 : stats.totalWeight > 800;
+                
+                const div = document.createElement('div');
+                div.className = 'build-item';
+                div.style.border = build.isActive ? '2px solid var(--primary)' : '1px solid var(--border)';
+                
+                let partsHtml = build.parts.map((p, index) => `
+                    <li class="component-item" style="border-bottom: 1px solid #e2e8f0; padding: 5px 0;">
+                        <span>
+                            ${p.name} <small style="color: #64748b;">(${p.weight}г | Відео: <span class="${getVideoClass(p.video)}">${p.video}</span>)</small>
+                        </span>
+                        <button class="btn-small btn-danger" onclick="removePartFromBuild(${build.id}, ${index})">x</button>
+                    </li>
+                `).join('');
+
+                let warningsHtml = stats.conflictMessages.map(msg => `<div class="compatibility-warning">⚠️ ${msg}</div>`).join('');
+
+                div.innerHTML = `
+                    <div class="build-header">
+                        <div>
+                            <h3 style="margin-bottom: 0;">
+                                <input type="radio" name="activeBuild" ${build.isActive ? 'checked' : ''} onchange="setActiveBuild(${build.id})"> 
+                                ${build.name}
+                            </h3>
+                            <div class="build-badges">
+                                <span class="badge ${build.purpose === 'Бойовий' ? 'badge-combat' : ''}">${build.purpose}</span>
+                                ${build.videoSystem ? `<span class="badge">${build.videoSystem}</span>` : ''}
+                            </div>
+                        </div>
+                        <button class="btn-small btn-danger" onclick="deleteBuild(${build.id})">Видалити</button>
+                    </div>
+                    
+                    ${warningsHtml}
+                    
+                    <div class="weight-indicator ${isOverweight ? 'overweight' : ''}" style="margin-bottom: 10px;">
+                        Загальна вага: ${stats.totalWeight}г ${isOverweight ? '(Увага: велика вага!)' : ''}
+                    </div>
+                    
+                    <ul class="component-list" style="background: #f1f5f9; padding: 10px; border-radius: 4px;">
+                        ${build.parts.length > 0 ? partsHtml : '<li style="font-size:0.9em; color:#64748b;">Збірка порожня. Додайте компоненти з каталогу.</li>'}
+                    </ul>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
 </html>
